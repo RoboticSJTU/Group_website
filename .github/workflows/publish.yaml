@@ -51,6 +51,18 @@ jobs:
         run: |
           echo "Hugo Cache Dir: $(hugo config | grep cachedir)"
           hugo --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
+      - name: Checkout RoboEden website
+        uses: actions/checkout@v4
+        with:
+          repository: RoboticSJTU/RoboEden-website
+          ref: main
+          path: roboeden-site
+          persist-credentials: false
+      - name: Publish RoboEden under /RoboEden/
+        run: |
+          test -s roboeden-site/index.html
+          mkdir -p public/RoboEden
+          rsync -a --exclude='.git' roboeden-site/ public/RoboEden/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
