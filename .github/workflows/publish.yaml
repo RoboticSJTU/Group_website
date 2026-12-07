@@ -1,7 +1,7 @@
 name: Deploy website to GitHub Pages
 
 env:
-  WC_HUGO_VERSION: '0.135.0'
+  WC_HUGO_VERSION: "0.135.0"
 
 on:
   # Trigger the workflow every time you push to the `main` branch
@@ -63,6 +63,18 @@ jobs:
           test -s roboeden-site/index.html
           mkdir -p public/RoboEden
           rsync -a --exclude='.git' roboeden-site/ public/RoboEden/
+      - name: Checkout AHAT website
+        uses: actions/checkout@v4
+        with:
+          repository: RoboticSJTU/AHAT-website
+          ref: main
+          path: ahat-site
+          persist-credentials: false
+      - name: Publish RoboEden under /ahat/
+        run: |
+          test -s ahat-site/index.html
+          mkdir -p public/ahat
+          rsync -a --exclude='.git' roboeden-site/ public/ahat/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
