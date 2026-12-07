@@ -70,11 +70,11 @@ jobs:
           ref: main
           path: ahat-site
           persist-credentials: false
-      - name: Publish RoboEden under /ahat/
+      - name: Publish AHAT under /ahat/
         run: |
           test -s ahat-site/index.html
           mkdir -p public/ahat
-          rsync -a --exclude='.git' roboeden-site/ public/ahat/
+          rsync -a --exclude='.git' ahat-site/ public/ahat/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
