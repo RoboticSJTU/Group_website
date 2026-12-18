@@ -1,0 +1,94 @@
+#!/bin/sh
+set -eu
+umask 077
+
+usage() {
+    printf '%s\n' 'Usage: turbovnc thor | turbovnc 4090 [:N]' \
+        '  thor       Start or reuse the Thor desktop :1.' \
+        '  4090       Start a desktop if none exists, or reuse the only running desktop.' \
+        '  4090 :N    Connect to an existing desktop in your 4090 account.'
+}
+
+fail() { printf 'turbovnc: %s\n' "$*" >&2; exit 1; }
+
+case ${1-} in
+    -h|--help) usage; exit 0 ;;
+    thor)
+        [ "$#" -eq 1 ] || fail 'Usage: turbovnc thor'
+        target=thor
+        local_port=15901
+        remote_vncserver=/home/nvidia/.local/bin/vncserver
+        ;;
+    4090)
+        [ "$#" -le 2 ] || fail 'Usage: turbovnc 4090 [:N]'
+        target=ropl-4090
+        local_port=15902
+        if [ "$#" -eq 2 ]; then
+            case $2 in
+                :[1-9]|:[1-9][0-9]) requested=$2 ;;
+                *) fail 'Use a display such as :1 or :2.' ;;
+            esac
+        fi
+        remote_vncserver=/opt/TurboVNC/bin/vncserver
+        ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+viewer=/opt/TurboVNC/bin/vncviewer
+if [ ! -x "$viewer" ]; then
+    viewer=$(command -v vncviewer) || fail 'Install TurboVNC Viewer first.'
+fi
+
+runtime_dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/turbovnc.XXXXXXXX")
+socket=$runtime_dir/ssh
+cleanup() {
+    ssh -S "$socket" -O exit "$target" >/dev/null 2>&1 || :
+    if [ -f "$runtime_dir/passwd" ]; then unlink "$runtime_dir/passwd"; fi
+    rmdir "$runtime_dir" 2>/dev/null || :
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+ssh -fMN -S "$socket" -o ControlPersist=no -o ClearAllForwardings=yes "$target"
+
+remote() { ssh -T -S "$socket" "$target" "$@"; }
+list_displays() {
+    listing=$(remote "$remote_vncserver" -list) || return 1
+    printf '%s\n' "$listing" | awk '$1 ~ /^:[1-9][0-9]?$/ { print $1 }'
+}
+
+displays=$(list_displays)
+if [ "$target" = thor ]; then
+    display=:1
+    if ! printf '%s\n' "$displays" | grep -Fxq "$display"; then
+        remote "$remote_vncserver" :1
+    fi
+    if remote 'test -r ~/.vnc/passwd && cat ~/.vnc/passwd' > "$runtime_dir/passwd"; then
+        set -- -PasswordFile "$runtime_dir/passwd"
+    else
+        set --
+    fi
+else
+    if [ -z "$displays" ] && [ -z "${requested-}" ]; then
+        ssh -t -S "$socket" "$target" "$remote_vncserver" -localhost
+        displays=$(list_displays)
+    fi
+    if [ -n "${requested-}" ]; then
+        printf '%s\n' "$displays" | grep -Fxq "$requested" || fail "No $requested desktop in your 4090 account. Run 'turbovnc 4090' to start one."
+        display=$requested
+    else
+        set -- $displays
+        case $# in
+            0) fail 'No running 4090 VNC desktop.' ;;
+            1) display=$1 ;;
+            *) fail "Multiple 4090 desktops ($*). Choose one with 'turbovnc 4090 :N'." ;;
+        esac
+    fi
+    set --
+fi
+
+remote_port=$((5900 + ${display#:}))
+ssh -S "$socket" -O forward -o ExitOnForwardFailure=yes -L "127.0.0.1:$local_port:127.0.0.1:$remote_port" "$target"
+"$viewer" "$@" "127.0.0.1::$local_port"

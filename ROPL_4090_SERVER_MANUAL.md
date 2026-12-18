@@ -42,6 +42,8 @@ passwd
 
 本服务器支持多人同时开启独立桌面，互不干扰。
 
+如果按 [Thor 首连手册](ROPL_THOR_SERVER_MANUAL.md) 安装了统一快捷命令，可以在本机运行 `turbovnc 4090`，通过 SSH 隧道启动或连接自己的桌面。已有多个桌面时可用 `turbovnc 4090 :2` 选择；先用 `ssh ropl-4090 vncserver -list` 查看实际编号。
+
 ### 4.1 启动自己的桌面
 先 SSH 连上服务器，输入：
 ```bash
@@ -73,4 +75,3 @@ vncserver -kill :1     # 关闭 :1 桌面（换成你自己的号）
 ```
 
 ---
-
