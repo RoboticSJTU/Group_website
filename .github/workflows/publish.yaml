@@ -63,6 +63,13 @@ jobs:
           test -s roboeden-site/index.html
           mkdir -p public/RoboEden
           rsync -a --exclude='.git' roboeden-site/ public/RoboEden/
+      - name: Include RoboEden in the main sitemap
+        run: |
+          entry='<loc>https://www.ropl.ai/RoboEden/</loc>'
+          if ! grep -Fq "$entry" public/sitemap.xml; then
+            sed -i "s|</urlset>|<url>$entry</url></urlset>|" public/sitemap.xml
+          fi
+          grep -Fq "$entry" public/sitemap.xml
       - name: Checkout AHAT website
         uses: actions/checkout@v4
         with:
